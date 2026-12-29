@@ -158,10 +158,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
     def _validate_input(self, commaseparated_str, valid_values):
         """Validating input values provided as comma separated strings"""
-        for item in commaseparated_str.split(","):
-            if item not in valid_values:
-                return False
-        return True
+        return all(item in valid_values for item in commaseparated_str.split(","))
 
     def _process_empty_response(self, response, action_result):
         if response.status_code == 200:
