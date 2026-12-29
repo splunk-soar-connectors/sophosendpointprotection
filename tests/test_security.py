@@ -104,20 +104,33 @@ class SecurityTests(unittest.TestCase):
         connector = SophosEndpointProtectionConnector()
         self.assertIsNone(connector._select_api_host(None))
         self.assertIsNone(connector._select_api_host({"idType": "tenant", "apiHosts": "invalid"}))
-        self.assertIsNone(connector._select_api_host({"idType": "unexpected", "apiHosts": {"global": "https://api.central.sophos.com"}}))
+        self.assertIsNone(
+            connector._select_api_host(
+                {"idType": "unexpected", "apiHosts": {"global": "https://api.central.sophos.com"}}
+            )
+        )
 
     def test_path_identifiers_are_encoded_as_single_segments(self):
-        self.assertEqual(SophosEndpointProtectionConnector._quote_path_identifier("../sites/1"), "..%2Fsites%2F1")
-        self.assertEqual(SophosEndpointProtectionConnector._quote_path_identifier("a?b#c"), "a%3Fb%23c")
+        self.assertEqual(
+            SophosEndpointProtectionConnector._quote_path_identifier("../sites/1"), "..%2Fsites%2F1"
+        )
+        self.assertEqual(
+            SophosEndpointProtectionConnector._quote_path_identifier("a?b#c"), "a%3Fb%23c"
+        )
 
     def test_legacy_plaintext_jwt_is_migrated_to_encrypted_state(self):
         connector = SophosEndpointProtectionConnector()
-        connector._state = {SOPHOS_JWT_JSON: {SOPHOS_JWT_TOKEN: "plaintext-token", "expires_in": 3600}}
+        connector._state = {
+            SOPHOS_JWT_JSON: {SOPHOS_JWT_TOKEN: "plaintext-token", "expires_in": 3600}
+        }
 
         connector._load_jwt_from_state()
 
         self.assertEqual(connector._JWT_token, "plaintext-token")
-        self.assertEqual(connector._state[SOPHOS_JWT_JSON][SOPHOS_JWT_TOKEN], "encrypted:asset-id:plaintext-token")
+        self.assertEqual(
+            connector._state[SOPHOS_JWT_JSON][SOPHOS_JWT_TOKEN],
+            "encrypted:asset-id:plaintext-token",
+        )
         self.assertTrue(connector._state[SOPHOS_JWT_TOKEN_IS_ENCRYPTED])
 
     def test_undecryptable_jwt_is_discarded(self):
@@ -127,7 +140,10 @@ class SecurityTests(unittest.TestCase):
             SOPHOS_JWT_TOKEN_IS_ENCRYPTED: True,
         }
 
-        with mock.patch("sophosendpointprotection_connector.encryption_helper.decrypt", side_effect=ValueError("bad ciphertext")):
+        with mock.patch(
+            "sophosendpointprotection_connector.encryption_helper.decrypt",
+            side_effect=ValueError("bad ciphertext"),
+        ):
             connector._load_jwt_from_state()
 
         self.assertIsNone(connector._JWT_token)
@@ -140,7 +156,9 @@ class SecurityTests(unittest.TestCase):
         response = object()
 
         with (
-            mock.patch("sophosendpointprotection_connector.requests.get", return_value=response) as request,
+            mock.patch(
+                "sophosendpointprotection_connector.requests.get", return_value=response
+            ) as request,
             mock.patch.object(connector, "_process_response", return_value=(True, {})),
         ):
             connector._make_rest_call("https://api.central.sophos.com/test", action_result)
@@ -176,7 +194,11 @@ class SecurityTests(unittest.TestCase):
         }
 
         with (
-            mock.patch.object(connector, "_make_rest_call", side_effect=[(True, token_response), (True, invalid_whoami)]),
+            mock.patch.object(
+                connector,
+                "_make_rest_call",
+                side_effect=[(True, token_response), (True, invalid_whoami)],
+            ),
             mock.patch.object(connector, "_store_encrypted_jwt", return_value=True),
         ):
             status = connector._get_token(action_result)

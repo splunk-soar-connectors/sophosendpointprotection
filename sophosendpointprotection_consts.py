@@ -63,5 +63,7 @@ DELETE_SITE = ENDPOINTS_SETTINGS + "/web-control/local-sites/{id}"
 
 # Messages
 SOPHOS_PARAMS_NOTFOUND_ERR = "Error - Required parameter '{name}' not found"
-SOPHOS_PARAMS_INVALID_ERR = "Error - Parameter '{name}' is invalid. Please check specs for valid values."
+SOPHOS_PARAMS_INVALID_ERR = (
+    "Error - Parameter '{name}' is invalid. Please check specs for valid values."
+)
 SOPHOS_OKAY_MESSAGE = "Endpoint hit correctly. Returning data if possible"
