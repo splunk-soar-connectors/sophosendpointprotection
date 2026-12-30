@@ -27,7 +27,7 @@ from bs4 import BeautifulSoup
 from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
-from sophosendpointprotection_consts import *
+import sophosendpointprotection_consts as consts
 
 
 class RetVal(tuple):
@@ -50,49 +50,51 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
     def initialize(self):
         config = self.get_config()
-        self._client_id = config[SOPHOS_CLIENT_ID].encode("utf-8")
-        self._client_secret = config[SOPHOS_CLIENT_SECRET].encode("utf-8")
+        self._client_id = config[consts.SOPHOS_CLIENT_ID].encode("utf-8")
+        self._client_secret = config[consts.SOPHOS_CLIENT_SECRET].encode("utf-8")
         self._state = self.load_state()
         self._load_jwt_from_state()
-        pt_json = self._state.get(SOPHOS_PT_JSON, None)
+        pt_json = self._state.get(consts.SOPHOS_PT_JSON, None)
         if pt_json is not None:
             self._base_url = self._select_api_host(pt_json)
             if self._base_url:
                 self._id_type = pt_json["idType"]
-                self._partner_token = pt_json.get(SOPHOS_PT_TOKEN)
+                self._partner_token = pt_json.get(consts.SOPHOS_PT_TOKEN)
             else:
-                self._state.pop(SOPHOS_PT_JSON, None)
+                self._state.pop(consts.SOPHOS_PT_JSON, None)
         return phantom.APP_SUCCESS
 
     def finalize(self):
-        if self._JWT_token and not self._store_encrypted_jwt(self._state.get(SOPHOS_JWT_JSON, {})):
-            self._state.pop(SOPHOS_JWT_JSON, None)
-            self._state.pop(SOPHOS_JWT_TOKEN_IS_ENCRYPTED, None)
+        if self._JWT_token and not self._store_encrypted_jwt(
+            self._state.get(consts.SOPHOS_JWT_JSON, {})
+        ):
+            self._state.pop(consts.SOPHOS_JWT_JSON, None)
+            self._state.pop(consts.SOPHOS_JWT_TOKEN_IS_ENCRYPTED, None)
         self.save_state(self._state)
         return phantom.APP_SUCCESS
 
     def _load_jwt_from_state(self):
-        jwt_json = self._state.get(SOPHOS_JWT_JSON, {})
-        token = jwt_json.get(SOPHOS_JWT_TOKEN)
+        jwt_json = self._state.get(consts.SOPHOS_JWT_JSON, {})
+        token = jwt_json.get(consts.SOPHOS_JWT_TOKEN)
         if not token:
             return
 
-        if self._state.get(SOPHOS_JWT_TOKEN_IS_ENCRYPTED, False):
+        if self._state.get(consts.SOPHOS_JWT_TOKEN_IS_ENCRYPTED, False):
             try:
                 self._JWT_token = encryption_helper.decrypt(token, self.get_asset_id())
             except Exception as exc:
                 self.debug_print(
                     f"Unable to decrypt cached JWT; discarding it: {self._get_error_message_from_exception(exc)}"
                 )
-                self._state.pop(SOPHOS_JWT_JSON, None)
-                self._state.pop(SOPHOS_JWT_TOKEN_IS_ENCRYPTED, None)
+                self._state.pop(consts.SOPHOS_JWT_JSON, None)
+                self._state.pop(consts.SOPHOS_JWT_TOKEN_IS_ENCRYPTED, None)
             return
 
         # Migrate legacy plaintext state immediately so the next state save is encrypted.
         self._JWT_token = token
         if not self._store_encrypted_jwt(jwt_json):
             self._JWT_token = None
-            self._state.pop(SOPHOS_JWT_JSON, None)
+            self._state.pop(consts.SOPHOS_JWT_JSON, None)
 
     def _store_encrypted_jwt(self, jwt_json):
         try:
@@ -105,9 +107,9 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if not encrypted_token:
             return False
         encrypted_jwt = dict(jwt_json) if isinstance(jwt_json, dict) else {}
-        encrypted_jwt[SOPHOS_JWT_TOKEN] = encrypted_token
-        self._state[SOPHOS_JWT_JSON] = encrypted_jwt
-        self._state[SOPHOS_JWT_TOKEN_IS_ENCRYPTED] = True
+        encrypted_jwt[consts.SOPHOS_JWT_TOKEN] = encrypted_token
+        self._state[consts.SOPHOS_JWT_JSON] = encrypted_jwt
+        self._state[consts.SOPHOS_JWT_TOKEN_IS_ENCRYPTED] = True
         return True
 
     @staticmethod
@@ -145,13 +147,13 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if not isinstance(identity, dict):
             return None
         id_type = identity.get("idType")
-        api_hosts = identity.get(SOPHOS_PT_API_HOSTS, {})
+        api_hosts = identity.get(consts.SOPHOS_PT_API_HOSTS, {})
         if not isinstance(api_hosts, dict):
             return None
         if id_type == "tenant":
-            candidate = api_hosts.get(SOPHOS_PT_DATA_REGION_URL)
+            candidate = api_hosts.get(consts.SOPHOS_PT_DATA_REGION_URL)
         elif id_type in ("organization", "partner"):
-            candidate = api_hosts.get(SOPHOS_PT_GLOBAL_URL)
+            candidate = api_hosts.get(consts.SOPHOS_PT_GLOBAL_URL)
         else:
             return None
         return self._validate_api_host(candidate)
@@ -364,7 +366,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             "Content-Type": "application/x-www-form-urlencoded",
             "Accept": "application/json",
         }
-        url = f"{JWT_TOKEN_ENDPOINT}"
+        url = f"{consts.JWT_TOKEN_ENDPOINT}"
         self.save_progress("Fetching the JWT token")
         self.save_progress(f"Hitting the URL for JWT token: {url}")
         ret_val, resp_json = self._make_rest_call(
@@ -375,11 +377,13 @@ class SophosEndpointProtectionConnector(BaseConnector):
             return self.set_status(phantom.APP_ERROR, "Token not found")
 
         self.save_progress("Saving to state")
-        if not isinstance(resp_json, dict) or not isinstance(resp_json.get(SOPHOS_JWT_TOKEN), str):
+        if not isinstance(resp_json, dict) or not isinstance(
+            resp_json.get(consts.SOPHOS_JWT_TOKEN), str
+        ):
             return action_result.set_status(
                 phantom.APP_ERROR, "Sophos did not return a valid authentication token"
             )
-        self._JWT_token = resp_json[SOPHOS_JWT_TOKEN]
+        self._JWT_token = resp_json[consts.SOPHOS_JWT_TOKEN]
         if not self._store_encrypted_jwt(resp_json):
             self._JWT_token = None
             return action_result.set_status(
@@ -389,7 +393,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         # Getting the X-Tenant-ID
         data = {}
         headers = {"Authorization": f"Bearer {self._JWT_token}", "Accept": "application/json"}
-        url = f"{WHOAMI_ENDPOINT}"
+        url = f"{consts.WHOAMI_ENDPOINT}"
         self.save_progress("Fetching the partner token")
         ret_val, resp_json = self._make_rest_call(
             url, action_result, headers=headers, data=data, method="get"
@@ -399,10 +403,12 @@ class SophosEndpointProtectionConnector(BaseConnector):
             return action_result.get_status()
 
         self._base_url = self._select_api_host(resp_json)
-        partner_token = resp_json.get(SOPHOS_PT_TOKEN) if isinstance(resp_json, dict) else None
+        partner_token = (
+            resp_json.get(consts.SOPHOS_PT_TOKEN) if isinstance(resp_json, dict) else None
+        )
         id_type = resp_json.get("idType") if isinstance(resp_json, dict) else None
         if not self._base_url or not isinstance(partner_token, str) or not partner_token.strip():
-            self._state.pop(SOPHOS_PT_JSON, None)
+            self._state.pop(consts.SOPHOS_PT_JSON, None)
             self._base_url = None
             self._partner_token = None
             self._id_type = None
@@ -410,7 +416,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
                 phantom.APP_ERROR, "Sophos returned an invalid identity or API host"
             )
 
-        self._state[SOPHOS_PT_JSON] = resp_json
+        self._state[consts.SOPHOS_PT_JSON] = resp_json
         self._partner_token = partner_token
         self._id_type = id_type
         self.save_state(self._state)
@@ -432,7 +438,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         self.save_progress("Connecting to the endpoint for test connectivity")
         params = {}
         data = {}
-        endpoint = ENDPOINTS_ENDPOINT
+        endpoint = consts.ENDPOINTS_ENDPOINT
         ret_val, _response = self._make_rest_call_helper(
             action_result, endpoint, params=params, data=json.dumps(data), method="get"
         )
@@ -448,7 +454,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
     def _handle_endpoints(self, action_result, param):
         data = {}
-        endpoint = ENDPOINTS_ENDPOINT
+        endpoint = consts.ENDPOINTS_ENDPOINT
         action_name = param.pop("action_name")
 
         # Casting keys format (e.g. page_from_key --> pageFromKey)
@@ -478,7 +484,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
                     break
                 params["pageFromKey"] = next_key
 
-            action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+            action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
             summary = action_result.update_summary({})
             summary["total_number_of_items"] = len(response["items"])
             return phantom.APP_SUCCESS
@@ -495,7 +501,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
                 return action_result.get_status()
 
             action_result.add_data(response)
-            action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+            action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
             summary = action_result.update_summary({})
             summary["total_number_of_items"] = 1
             return phantom.APP_SUCCESS
@@ -509,7 +515,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
-            action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+            action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
             action_result.add_data({"endpoint_deleted": response["deleted"]})
             summary = action_result.update_summary({})
             summary["total_endpoints_deleted"] = 1
@@ -526,27 +532,33 @@ class SophosEndpointProtectionConnector(BaseConnector):
         search_fields = param.get("search_fields", None)
 
         # Validate parameters
-        if view and view not in SOPHOS_PARAMS_VIEW:
+        if view and view not in consts.SOPHOS_PARAMS_VIEW:
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="view")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="view")
             )
-        if endpoint_type and not self._validate_input(endpoint_type, SOPHOS_PARAMS_ENDPOINTTYPE):
-            return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="type")
-            )
-        if health_status and not self._validate_input(health_status, SOPHOS_PARAMS_ENDPOINTHEALTH):
-            return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="health_status")
-            )
-        if lockdown_status and not self._validate_input(
-            lockdown_status, SOPHOS_PARAMS_ENDPOINTLOCKDOWN
+        if endpoint_type and not self._validate_input(
+            endpoint_type, consts.SOPHOS_PARAMS_ENDPOINTTYPE
         ):
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="lockdown_status")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="type")
             )
-        if search_fields and not self._validate_input(search_fields, SOPHOS_PARAM_SEARCHFIELDS):
+        if health_status and not self._validate_input(
+            health_status, consts.SOPHOS_PARAMS_ENDPOINTHEALTH
+        ):
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="search_fields")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="health_status")
+            )
+        if lockdown_status and not self._validate_input(
+            lockdown_status, consts.SOPHOS_PARAMS_ENDPOINTLOCKDOWN
+        ):
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="lockdown_status")
+            )
+        if search_fields and not self._validate_input(
+            search_fields, consts.SOPHOS_PARAM_SEARCHFIELDS
+        ):
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="search_fields")
             )
 
         param["action_name"] = "list endpoints"
@@ -572,9 +584,9 @@ class SophosEndpointProtectionConnector(BaseConnector):
         fields = param.get("fields", None)
 
         # Validate and format parameters
-        if view and view not in SOPHOS_PARAMS_VIEW:
+        if view and view not in consts.SOPHOS_PARAMS_VIEW:
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="view")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="view")
             )
         if fields:
             param["fields"] = fields.split(",")
@@ -589,14 +601,16 @@ class SophosEndpointProtectionConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
         data = {}
-        endpoint = UPDATE_CHECK_ENDPOINT.format(self._quote_path_identifier(param["endpointid"]))
+        endpoint = consts.UPDATE_CHECK_ENDPOINT.format(
+            self._quote_path_identifier(param["endpointid"])
+        )
         ret_val, response = self._make_rest_call_helper(
             action_result, endpoint, params={}, data=json.dumps(data), method="post"
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+        action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         summary = action_result.update_summary({})
         summary["number_of_endpoints_checked"] = 1
@@ -605,7 +619,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
     def _handle_tamperprotection_settings(self, action_result, param):
         data = {}
         action_name = param.get("action_name")
-        endpoint = TAMPER_PROTECTION_ENDPOINT.format(
+        endpoint = consts.TAMPER_PROTECTION_ENDPOINT.format(
             self._quote_path_identifier(param["endpointid"])
         )
 
@@ -616,7 +630,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
-            action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+            action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
             action_result.add_data(response)
             summary = action_result.update_summary({})
             summary["number_of_endpoints_tamperprotection_settings_received"] = "1"
@@ -634,7 +648,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
-            action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+            action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
             action_result.add_data(response)
             summary = action_result.update_summary({})
             summary["number_of_endpoints_tamperprotection_settings_updated"] = 1
@@ -663,14 +677,14 @@ class SophosEndpointProtectionConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         data = {}
-        endpoint = SCAN_ENDPOINT.format(self._quote_path_identifier(param["endpointid"]))
+        endpoint = consts.SCAN_ENDPOINT.format(self._quote_path_identifier(param["endpointid"]))
         ret_val, response = self._make_rest_call_helper(
             action_result, endpoint, params={}, data=json.dumps(data), method="post"
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+        action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         summary = action_result.update_summary({})
         summary["number_of_scans_performed"] = 1
@@ -710,7 +724,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             params["page"] = next_page
             self.save_progress(f"Next page: {next_page}")
 
-        action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+        action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
         summary = action_result.update_summary({})
         summary["total_number_of_items"] = total_items
         return phantom.APP_SUCCESS
@@ -725,7 +739,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+        action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         return phantom.APP_SUCCESS
 
@@ -735,12 +749,12 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
         # Validate items_type
         items_type = param.pop("items_type")
-        if items_type not in SOPHOS_PARAMS_ITEMSTYPE:
+        if items_type not in consts.SOPHOS_PARAMS_ITEMSTYPE:
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="items_type")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="items_type")
             )
 
-        param["action_endpoint"] = LIST_ITEMS.format(items_type)
+        param["action_endpoint"] = consts.LIST_ITEMS.format(items_type)
         ret_val = self._handle_list_settings(action_result, param)
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -752,12 +766,12 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
         # Validate items_type
         item_type = param.pop("item_type")
-        if item_type not in SOPHOS_PARAMS_ITEMSTYPE:
+        if item_type not in consts.SOPHOS_PARAMS_ITEMSTYPE:
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="item_type")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="item_type")
             )
 
-        param["action_endpoint"] = DELETE_ITEM.format(
+        param["action_endpoint"] = consts.DELETE_ITEM.format(
             type=item_type, id=self._quote_path_identifier(param["item_id"])
         )
 
@@ -780,7 +794,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         params = {}
         data = {"type": "sha256", "comment": properties.pop("comment"), "properties": properties}
 
-        endpoint = LIST_ITEMS.format("blocked")
+        endpoint = consts.LIST_ITEMS.format("blocked")
 
         ret_val, response = self._make_rest_call_helper(
             action_result, endpoint, params=params, data=json.dumps(data), method="post"
@@ -788,7 +802,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        self.save_progress(SOPHOS_OKAY_MESSAGE)
+        self.save_progress(consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         return action_result.set_status(phantom.APP_SUCCESS)
 
@@ -805,9 +819,9 @@ class SophosEndpointProtectionConnector(BaseConnector):
 
         # Validate 'property_type'
         property_type = properties.pop("propertyType")
-        if property_type not in SOPHOS_PARAMS_PROPTYPE:
+        if property_type not in consts.SOPHOS_PARAMS_PROPTYPE:
             return action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_INVALID_ERR.format(name="property_type")
+                phantom.APP_ERROR, consts.SOPHOS_PARAMS_INVALID_ERR.format(name="property_type")
             )
 
         params = {}
@@ -817,7 +831,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
             "properties": properties,
         }
 
-        endpoint = LIST_ITEMS.format("allowed")
+        endpoint = consts.LIST_ITEMS.format("allowed")
 
         ret_val, response = self._make_rest_call_helper(
             action_result, endpoint, params=params, data=json.dumps(data), method="post"
@@ -825,7 +839,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        self.save_progress(SOPHOS_OKAY_MESSAGE)
+        self.save_progress(consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         return action_result.set_status(phantom.APP_SUCCESS)
 
@@ -833,7 +847,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        param["action_endpoint"] = LIST_SITES
+        param["action_endpoint"] = consts.LIST_SITES
         ret_val = self._handle_list_settings(action_result, param)
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -843,7 +857,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        param["action_endpoint"] = DELETE_SITE.format(
+        param["action_endpoint"] = consts.DELETE_SITE.format(
             id=self._quote_path_identifier(param["site_id"])
         )
         ret_val = self._handle_delete_settings(action_result, param)
@@ -866,16 +880,17 @@ class SophosEndpointProtectionConnector(BaseConnector):
         # Validate input
         if category_id < 1 and len(data["tags"]) < 1:
             action_result.set_status(
-                phantom.APP_ERROR, SOPHOS_PARAMS_NOTFOUND_ERR.format(name="category_id or tags")
+                phantom.APP_ERROR,
+                consts.SOPHOS_PARAMS_NOTFOUND_ERR.format(name="category_id or tags"),
             )
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, LIST_SITES, params={}, data=json.dumps(data), method="post"
+            action_result, consts.LIST_SITES, params={}, data=json.dumps(data), method="post"
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        self.save_progress(SOPHOS_OKAY_MESSAGE)
+        self.save_progress(consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         return action_result.set_status(phantom.APP_SUCCESS)
 
@@ -883,7 +898,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        endpoint = ISOLATION_INDIVIDUAL_ENDPOINT.format(
+        endpoint = consts.ISOLATION_INDIVIDUAL_ENDPOINT.format(
             self._quote_path_identifier(param["endpoint_id"])
         )
         ret_val, response = self._make_rest_call_helper(
@@ -892,7 +907,7 @@ class SophosEndpointProtectionConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        self.save_progress(SOPHOS_OKAY_MESSAGE)
+        self.save_progress(consts.SOPHOS_OKAY_MESSAGE)
         action_result.add_data(response)
         return action_result.set_status(phantom.APP_SUCCESS)
 
@@ -904,14 +919,18 @@ class SophosEndpointProtectionConnector(BaseConnector):
         data = {"enabled": param["enabled"], "ids": ids, "comment": param.get("comment", "")}
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, ISOLATION_ENDPOINT, params={}, data=json.dumps(data), method="post"
+            action_result,
+            consts.ISOLATION_ENDPOINT,
+            params={},
+            data=json.dumps(data),
+            method="post",
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         for item in response["items"]:
             action_result.add_data(item)
-        action_result.set_status(phantom.APP_SUCCESS, SOPHOS_OKAY_MESSAGE)
+        action_result.set_status(phantom.APP_SUCCESS, consts.SOPHOS_OKAY_MESSAGE)
         summary = action_result.update_summary({})
         summary["number_of_endpoints_isolation_settings_updated"] = len(response["items"])
         return action_result.set_status(phantom.APP_SUCCESS)
