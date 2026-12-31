@@ -4,7 +4,7 @@ Publisher: Splunk Community <br>
 Connector Version: 1.2.2 <br>
 Product Vendor: Sophos <br>
 Product Name: Sophos Endpoint Protection <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 This app supports various investigative and containment actions on Sophos Endpoint Protection
 
