@@ -102,21 +102,19 @@ class SecurityTests(unittest.TestCase):
 
     def test_rejects_invalid_whoami_shapes(self):
         connector = SophosEndpointProtectionConnector()
-        self.assertIsNone(connector._select_api_host(None))
-        self.assertIsNone(connector._select_api_host({"idType": "tenant", "apiHosts": "invalid"}))
-        self.assertIsNone(
+        assert (connector._select_api_host(None)) is None
+        assert (connector._select_api_host({"idType": "tenant", "apiHosts": "invalid"})) is None
+        assert (
             connector._select_api_host(
                 {"idType": "unexpected", "apiHosts": {"global": "https://api.central.sophos.com"}}
             )
-        )
+        ) is None
 
     def test_path_identifiers_are_encoded_as_single_segments(self):
-        self.assertEqual(
-            SophosEndpointProtectionConnector._quote_path_identifier("../sites/1"), "..%2Fsites%2F1"
+        assert (SophosEndpointProtectionConnector._quote_path_identifier("../sites/1")) == (
+            "..%2Fsites%2F1"
         )
-        self.assertEqual(
-            SophosEndpointProtectionConnector._quote_path_identifier("a?b#c"), "a%3Fb%23c"
-        )
+        assert (SophosEndpointProtectionConnector._quote_path_identifier("a?b#c")) == ("a%3Fb%23c")
 
     def test_legacy_plaintext_jwt_is_migrated_to_encrypted_state(self):
         connector = SophosEndpointProtectionConnector()
