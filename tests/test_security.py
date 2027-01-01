@@ -96,9 +96,9 @@ class SecurityTests(unittest.TestCase):
         )
 
         for value in valid:
-            self.assertIsNotNone(SophosEndpointProtectionConnector._validate_api_host(value))
+            assert SophosEndpointProtectionConnector._validate_api_host(value) is not None
         for value in invalid:
-            self.assertIsNone(SophosEndpointProtectionConnector._validate_api_host(value))
+            assert SophosEndpointProtectionConnector._validate_api_host(value) is None
 
     def test_rejects_invalid_whoami_shapes(self):
         connector = SophosEndpointProtectionConnector()
@@ -124,12 +124,12 @@ class SecurityTests(unittest.TestCase):
 
         connector._load_jwt_from_state()
 
-        self.assertEqual(connector._JWT_token, "plaintext-token")
-        self.assertEqual(
-            connector._state[SOPHOS_JWT_JSON][SOPHOS_JWT_TOKEN],
-            "encrypted:asset-id:plaintext-token",
+        assert connector._JWT_token == "plaintext-token"
+        assert (
+            connector._state[SOPHOS_JWT_JSON][SOPHOS_JWT_TOKEN]
+            == "encrypted:asset-id:plaintext-token"
         )
-        self.assertTrue(connector._state[SOPHOS_JWT_TOKEN_IS_ENCRYPTED])
+        assert connector._state[SOPHOS_JWT_TOKEN_IS_ENCRYPTED]
 
     def test_undecryptable_jwt_is_discarded(self):
         connector = SophosEndpointProtectionConnector()
@@ -144,9 +144,9 @@ class SecurityTests(unittest.TestCase):
         ):
             connector._load_jwt_from_state()
 
-        self.assertIsNone(connector._JWT_token)
-        self.assertNotIn(SOPHOS_JWT_JSON, connector._state)
-        self.assertNotIn(SOPHOS_JWT_TOKEN_IS_ENCRYPTED, connector._state)
+        assert connector._JWT_token is None
+        assert SOPHOS_JWT_JSON not in connector._state
+        assert SOPHOS_JWT_TOKEN_IS_ENCRYPTED not in connector._state
 
     def test_rest_calls_do_not_follow_redirects(self):
         connector = SophosEndpointProtectionConnector()
@@ -201,9 +201,9 @@ class SecurityTests(unittest.TestCase):
         ):
             status = connector._get_token(action_result)
 
-        self.assertFalse(status)
-        self.assertIsNone(connector._base_url)
-        self.assertNotIn("pt_json", connector._state)
+        assert not status
+        assert connector._base_url is None
+        assert "pt_json" not in connector._state
 
 
 if __name__ == "__main__":
