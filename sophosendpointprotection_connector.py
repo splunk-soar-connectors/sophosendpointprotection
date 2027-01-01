@@ -1,4 +1,4 @@
-# File: sophosendpointprotection_connector.py
+# This source file is sophosendpointprotection_connector.py.
 #
 # Copyright (c) 2021-2026 Splunk Inc.
 #
@@ -271,7 +271,6 @@ class SophosEndpointProtectionConnector(BaseConnector):
                 params=params,
                 allow_redirects=False,
             )
-            # self.save_progress("Request function results: {}".format(r.text))
         except Exception as e:
             return RetVal(
                 action_result.set_status(
@@ -279,7 +278,6 @@ class SophosEndpointProtectionConnector(BaseConnector):
                 ),
                 resp_json,
             )
-        # self.save_progress("Returning the results found for the request")
         return self._process_response(r, action_result, sensitive=sensitive)
 
     def _make_rest_call_helper(
@@ -293,7 +291,6 @@ class SophosEndpointProtectionConnector(BaseConnector):
                 return (action_result.get_status(), None)
         url = f"{self._base_url}{endpoint}"
         self.save_progress(f"Hitting the URL: {url}")
-        # self.save_progress("Calling REST HELPER")
         if headers is None:
             headers = {}
         id_to_xid = {
@@ -361,7 +358,6 @@ class SophosEndpointProtectionConnector(BaseConnector):
             "scope": "token",
             "grant_type": "client_credentials",
         }
-        # self.save_progress("Data: {}".format(json.dumps(data)))
         headers = {
             "Content-Type": "application/x-www-form-urlencoded",
             "Accept": "application/json",
@@ -426,12 +422,6 @@ class SophosEndpointProtectionConnector(BaseConnector):
     """
     Get Partner Token.
     """
-    # def _get_partner_token(self,jwt_token):
-    #     self.save_progress("Getting the partner token")
-    #     headers = {'Authorization': 'Bearer '.format(jwt_token)}
-    #     payload = {}
-    #     response = requests.request("POST", WHOAMI_ENDPOINT, headers=headers, data = payload)
-    #     return json.loads(response.text)['id']
 
     def _handle_test_connectivity(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
